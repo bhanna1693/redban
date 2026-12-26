@@ -81,6 +81,7 @@
     border-bottom: 3px solid transparent;
     background: none;
     font-weight: 600;
+    white-space: nowrap;
   }
 
   nav button:hover {
@@ -93,6 +94,16 @@
 
   main {
     padding-bottom: 3rem;
+  }
+
+  @media (max-width: 24rem) {
+    h1 {
+      font-size: 1.4rem;
+    }
+
+    nav button {
+      padding: 0 0.5rem;
+    }
   }
 
   .notice {

@@ -48,6 +48,7 @@
   }}
 />
 
+<div class="stage">
 <section class="booth" aria-label="What was heard">
   <p class={['line', { used: app.lineUsed }]}>
     {#if app.line.length}
@@ -61,35 +62,39 @@
     {/if}
   </p>
   <div class="controls">
-    <MicButton />
+    <!-- On phones this bar sits at the bottom of the screen, under the thumb. -->
+    <div class="dock">
+      <MicButton />
+      <button
+        class="button stop"
+        disabled={app.playing.size === 0}
+        onmousedown={(e) => e.preventDefault()}
+        onclick={() => app.stopAll()}
+      >
+        Stop sounds <kbd>Esc</kbd>
+      </button>
+    </div>
     <form
+      class={{ listening: app.mic !== 'off' }}
       onsubmit={(e) => {
         e.preventDefault()
         app.tryLine(typed)
         typed = ''
       }}
     >
-      <input class="field" bind:value={typed} aria-label="Type a line" placeholder="Or type a line and press Enter" autocomplete="off" />
+      <input class="field" bind:value={typed} aria-label="Type a line" placeholder="Or type a line and press Enter" enterkeyhint="go" autocomplete="off" />
     </form>
-    <button
-      class="button"
-      disabled={app.playing.size === 0}
-      onmousedown={(e) => e.preventDefault()}
-      onclick={() => app.stopAll()}
-    >
-      Stop sounds <kbd>Esc</kbd>
-    </button>
   </div>
   {#if app.micError}<p class="error" role="alert">{app.micError}</p>{/if}
   {#if !app.speechSupported}
-    <p class="error">This browser can’t transcribe speech. Open Redban in desktop Chrome to use the mic; typing still works here.</p>
+    <p class="error">This browser can’t transcribe speech. Open Redban in Chrome or Safari to use the mic; typing still works here.</p>
   {/if}
 </section>
 
-<section aria-labelledby="suggested">
+<section class="suggestions" aria-labelledby="suggested">
   <div class="heading">
     <h2 id="suggested">Suggested</h2>
-    <span><kbd>Space</kbd> plays the yellow one</span>
+    <span class="keys-only"><kbd>Space</kbd> plays the yellow one</span>
   </div>
   <div class="suggested">
     {#each app.slots as id, i}
@@ -103,7 +108,7 @@
   </div>
 </section>
 
-<section aria-labelledby="pinned">
+<section class="pins" aria-labelledby="pinned">
   <h2 id="pinned">Pinned</h2>
   {#if app.pinned.length}
     <div class="pinned">
@@ -112,9 +117,10 @@
       {/each}
     </div>
   {:else if app.ready}
-    <p>Nothing pinned. Edit a sound below to keep it one key away.</p>
+    <p>Nothing pinned. Edit a sound below to keep it close at hand.</p>
   {/if}
 </section>
+</div>
 
 <section aria-labelledby="all">
   <div class="heading">
@@ -148,7 +154,7 @@
     {/each}
   </ul>
   {#if app.ready && !found.length}
-    <p>{search ? 'No sounds match that search.' : 'No sounds yet. Drop audio files anywhere on this page.'}</p>
+    <p>{search ? 'No sounds match that search.' : 'No sounds yet. Add some audio files to get started.'}</p>
   {/if}
 </section>
 
@@ -223,6 +229,14 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
+  }
+
+  .dock {
+    display: contents;
+  }
+
+  .stop {
+    order: 1;
   }
 
   form {
@@ -351,8 +365,105 @@
   }
 
   @media (max-width: 40rem) {
+    /* Everything needed mid-show fits one screen: the line, the suggestions, the pins, the dock. */
+    .stage {
+      --dock: calc(4.7rem + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      min-height: calc(100svh - 4.3rem - var(--dock));
+      margin-bottom: 1.75rem;
+    }
+
+    .stage section {
+      margin: 0;
+    }
+
+    /* Still read out by screen readers. */
+    .stage h2 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .stage .heading {
+      margin: 0;
+    }
+
+    .booth {
+      padding: 0.75rem 0.9rem;
+    }
+
+    /* Always two rows, dropping the oldest words, so the pads never move mid-sentence. */
+    .line {
+      height: 2.4em;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .booth form {
+      flex-basis: 100%;
+      margin-top: 0.6rem;
+    }
+
+    form.listening {
+      display: none;
+    }
+
+    .dock {
+      position: fixed;
+      z-index: 1;
+      inset: auto 0 0;
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
+      background: var(--booth);
+    }
+
+    .dock > :global(*) {
+      flex: 1;
+      min-height: 3rem;
+    }
+
+    .suggestions {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+
+    /* Fills from the bottom row up, so the first suggestions are nearest the thumb. */
     .suggested {
+      flex: 1;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(5.2rem, 1fr));
+      gap: 0.6rem;
+    }
+
+    .suggested > :global(:nth-child(-n + 4)) {
+      order: 1;
+    }
+
+    .suggested > :global(:nth-child(-n + 2)) {
+      order: 2;
+    }
+
+    .pinned {
+      display: flex;
+      gap: 0.6rem;
+      margin-inline: -1rem;
+      padding: 0 1rem 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .pinned > :global(*) {
+      flex: none;
+    }
+
+    footer {
+      padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
     }
 
     .search {

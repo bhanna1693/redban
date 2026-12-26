@@ -60,7 +60,8 @@ export async function installLocal(): Promise<boolean> {
 
 const FATAL: Record<string, string> = {
   'not-allowed': 'The microphone is blocked. Allow it from the icon in the address bar, then try again.',
-  'service-not-allowed': 'This browser has speech recognition turned off. Try desktop Chrome.',
+  'service-not-allowed':
+    'Speech recognition is turned off. On an iPhone, turn on Dictation in Settings under General, Keyboard. Elsewhere, try desktop Chrome.',
   'audio-capture': 'No microphone was found. Plug one in or pick one in your system settings.',
   'language-not-supported': 'This speech engine has no English model. Switch engines and try again.',
 }
@@ -85,12 +86,25 @@ export class Listener {
   #retry: ReturnType<typeof setTimeout> | undefined
   #failures = 0
   #usePhrases = true
+  /** Phones cut the mic when the page is hidden; listening picks up again on return. */
+  #suspended = false
 
   constructor(private options: ListenerOptions) {
+    document.addEventListener('visibilitychange', this.#onVisibility)
+    this.#begin()
+  }
+
+  #onVisibility = () => {
+    if (document.hidden || !this.#suspended) return
+    this.#suspended = false
+    this.#failures = 0
+    clearTimeout(this.#retry)
+    this.options.onSessionEnd()
     this.#begin()
   }
 
   stop(): void {
+    document.removeEventListener('visibilitychange', this.#onVisibility)
     clearTimeout(this.#retry)
     const recognition = this.#recognition
     this.#recognition = null
@@ -128,19 +142,24 @@ export class Listener {
     }
     r.onerror = (e) => {
       if (!current()) return
-      if (FATAL[e.error]) this.#fail(FATAL[e.error])
+      // In the background, these mean the phone took the mic away, not that it's blocked.
+      if (FATAL[e.error] && document.hidden) this.#suspended = true
+      else if (FATAL[e.error]) this.#fail(FATAL[e.error])
       else if (e.error === 'phrases-not-supported') this.#usePhrases = false
       else if (e.error === 'network' && ++this.#failures >= MAX_FAILURES) this.#fail(NETWORK)
     }
     r.onend = () => {
       if (!current()) return
       this.options.onSessionEnd()
+      if (this.#suspended && document.hidden) return
+      this.#suspended = false
       this.#retry = setTimeout(() => this.#begin(), this.#failures ? 300 * 2 ** this.#failures : 50)
     }
     try {
       r.start()
     } catch (e) {
-      this.#fail(`Speech recognition couldn’t start: ${e instanceof Error ? e.message : e}`)
+      if (document.hidden) this.#suspended = true
+      else this.#fail(`Speech recognition couldn’t start: ${e instanceof Error ? e.message : e}`)
     }
   }
 }

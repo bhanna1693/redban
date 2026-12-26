@@ -4,7 +4,11 @@ A soundboard that listens to you talk and lines up the right sound for what you 
 You stay in charge of the timing: it suggests, you press the key.
 
 It is a static web app. Sounds and settings are stored in your browser, and there is no server.
-Use **desktop Chrome**; other browsers have patchy speech recognition.
+It works best in desktop Chrome, and also in Safari on iPhone. Firefox can't transcribe speech.
+
+On a phone, the suggestions, pinned sounds and mic button all fit on one screen, and the screen stays
+on while it's listening. Open it in the browser rather than from a Home Screen icon, where iPhones may
+not allow speech recognition.
 
 ## Keys
 
@@ -21,7 +25,8 @@ sounds you have the right to use. The starter sounds are generated in code (`src
 
 ## Privacy
 
-By default Chrome sends microphone audio to Google to transcribe it. Where Chrome offers it, tick
+By default the browser may send microphone audio to its maker to transcribe it (Google for Chrome,
+Apple for Safari). Where Chrome offers it, tick
 “Transcribe on this computer” to keep audio on your machine.
 
 ## Develop

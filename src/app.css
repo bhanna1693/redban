@@ -49,6 +49,9 @@ textarea {
 
 button {
   cursor: pointer;
+  /* No double-tap zoom, so quick repeated taps all count. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button:disabled {
@@ -113,6 +116,14 @@ kbd {
   background: var(--ink);
   color: var(--label);
   font: 700 0.875rem/1 'Archivo Variable', system-ui, sans-serif;
+}
+
+/* Key hints are noise on a touchscreen. */
+@media (hover: none) and (pointer: coarse) {
+  kbd,
+  .keys-only {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

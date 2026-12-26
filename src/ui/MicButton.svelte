@@ -18,6 +18,7 @@
   .mic {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.6rem;
     min-height: 2.75rem;
     padding: 0 0.75rem 0 1rem;

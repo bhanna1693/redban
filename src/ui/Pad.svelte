@@ -53,6 +53,8 @@
     color: var(--ink);
     text-align: left;
     box-shadow: 0 4px 0 var(--field-deep);
+    user-select: none;
+    -webkit-touch-callout: none;
     transition: background-color 120ms, color 120ms;
   }
 
@@ -110,6 +112,9 @@
     font-stretch: 78%;
     font-weight: 850;
     line-height: 1.02;
+    /* Room for descenders, which the line clamp would cut off. */
+    padding-bottom: 0.15em;
+    margin-bottom: -0.1em;
     overflow-wrap: anywhere;
   }
 
@@ -121,6 +126,34 @@
   .small .name {
     font-size: 1.125rem;
     font-weight: 750;
+  }
+
+  @media (max-width: 40rem) {
+    .pad:not(.small) {
+      gap: 0.25rem;
+      min-height: 0;
+      padding: 0.5rem 0.7rem;
+    }
+
+    .pad:not(.small) .name {
+      font-size: clamp(1.25rem, 5.8vw, 1.5rem);
+    }
+
+    .small {
+      justify-content: center;
+      min-height: 3rem;
+      padding: 0.4rem 0.9rem;
+    }
+
+    .small .name {
+      white-space: nowrap;
+    }
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .small .top {
+      display: none;
+    }
   }
 
   .progress {

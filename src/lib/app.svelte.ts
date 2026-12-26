@@ -6,6 +6,7 @@ import * as storage from './storage'
 import { words } from './text'
 import { Transcript } from './transcript'
 import type { Clip } from './types'
+import { ScreenAwake } from './wakelock'
 
 export const SLOT_KEYS = ['1', '2', '3', '4', '5', '6']
 export const PIN_KEYS = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P']
@@ -44,6 +45,7 @@ class App {
   #lastPlayed = new Map<string, number>()
   #quietUntil = 0
   #listener: Listener | null = null
+  #awake = new ScreenAwake()
   #speechWatchers = new Set<(text: string) => void>()
   #player = new Player((playing) => {
     if (playing.size === 0 && this.playing.size > 0) this.#quietUntil = performance.now() + ECHO_TAIL_MS
@@ -84,6 +86,7 @@ class App {
   startMic(): void {
     if (this.mic !== 'off' || !speechSupported) return
     this.mic = 'starting'
+    this.#awake.wanted = true
     this.micError = ''
     this.#listener = new Listener({
       local: this.settings.local,
@@ -99,6 +102,7 @@ class App {
   }
 
   stopMic(): void {
+    this.#awake.wanted = false
     this.#listener?.stop()
     this.#listener = null
     this.#transcript.endSession()
