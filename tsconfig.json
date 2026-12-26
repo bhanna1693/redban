@@ -3,7 +3,8 @@
   "compilerOptions": {
     "target": "es2023",
     "lib": ["es2023", "dom", "dom.iterable"],
-    "types": ["svelte", "vite/client"],
+    "types": ["svelte", "vite/client", "node"],
+    "resolveJsonModule": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noEmit": true

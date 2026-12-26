@@ -1,3 +1,4 @@
+import type { MeaningMatch } from './meaning'
 import type { Clip } from './types'
 import { words, wordSimilarity } from './text'
 
@@ -12,9 +13,11 @@ const COOLDOWN_MS = 60_000
 export interface Suggestion {
   clipId: string
   score: number
-  /** The trigger that matched, as the user wrote it. */
-  trigger: string
-  /** Indexes into the tail of the words that matched. */
+  /** The trigger that was said, or the example whose meaning is closest. */
+  reason: string
+  /** Whether `reason` is an example rather than words that were said. */
+  similar: boolean
+  /** Indexes into the tail of the trigger words that were said. */
   hits: number[]
 }
 
@@ -68,12 +71,16 @@ function freshness(lastPlayed: number | undefined, now: number): number {
   return Math.min(1, 0.25 + (0.75 * (now - lastPlayed)) / COOLDOWN_MS)
 }
 
-/** Clips whose triggers appear in the tail, best first. */
+/** The weaker of two signals still counts a little, so clips with both rank higher. */
+const AGREEMENT = 0.3
+
+/** Clips whose triggers were said or whose examples mean something similar, best first. */
 export function suggest(
   tail: string[],
   clips: Matchable[],
   lastPlayed: ReadonlyMap<string, number>,
   now: number,
+  meaning: ReadonlyMap<string, MeaningMatch> = new Map(),
 ): Suggestion[] {
   const out: Suggestion[] = []
   for (const clip of clips) {
@@ -81,8 +88,15 @@ export function suggest(
     for (const trigger of clip.triggers) {
       const match = matchTrigger(tail, words(trigger))
       if (match && (!best || match.score > best.score)) {
-        best = { clipId: clip.id, trigger, ...match }
+        best = { clipId: clip.id, reason: trigger, similar: false, ...match }
       }
+    }
+    const similar = meaning.get(clip.id)
+    if (similar) {
+      const said = best?.score ?? 0
+      const score = Math.max(said, similar.score) + AGREEMENT * Math.min(said, similar.score)
+      if (best) best.score = score
+      else best = { clipId: clip.id, reason: similar.example, similar: true, score, hits: [] }
     }
     if (best) {
       best.score *= freshness(lastPlayed.get(clip.id), now)

@@ -12,11 +12,13 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.0",
-    "idb": "^8.0.4"
+    "idb": "^8.0.4",
+    "onnxruntime-web": "^1.31.1"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "^26.6.12",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "typescript": "^6.0.3",

@@ -9,6 +9,8 @@
   const original = untrack(() => clip)
   let name = $state(original.name)
   let triggers = $state(original.triggers.join('\n'))
+  let examples = $state(original.examples.join('\n'))
+  let learned = $state.raw(original.learned)
   let volume = $state(original.volume)
   let pinned = $state(original.pinned)
   let confirming = $state(false)
@@ -21,12 +23,18 @@
     return () => app.stopAll()
   })
 
+  const lines = (text: string, separator: RegExp) => [
+    ...new Set(text.split(separator).map((t) => t.trim()).filter(Boolean)),
+  ]
+
   function save(e: SubmitEvent) {
     e.preventDefault()
     void app.update({
       ...original,
       name: name.trim() || original.name,
-      triggers: [...new Set(triggers.split(/[\n,]/).map((t) => t.trim()).filter(Boolean))],
+      triggers: lines(triggers, /[\n,]/),
+      examples: lines(examples, /\n/),
+      learned,
       volume,
       pinned,
     })
@@ -43,9 +51,29 @@
     </label>
     <label>
       Trigger words
-      <textarea class="field" bind:value={triggers} rows="6" aria-describedby="trigger-help"></textarea>
+      <textarea class="field" bind:value={triggers} rows="4" aria-describedby="trigger-help"></textarea>
     </label>
     <p id="trigger-help">One word or short phrase per line. Hearing any of them suggests this sound.</p>
+    <label>
+      Lines it answers
+      <textarea class="field" bind:value={examples} rows="4" aria-describedby="example-help"></textarea>
+    </label>
+    <p id="example-help">Things someone might say right before this sound, one per line. Similar lines suggest it too.</p>
+    {#if learned.length}
+      <fieldset>
+        <legend>Learned from your plays</legend>
+        <ul>
+          {#each learned.toReversed() as line (line)}
+            <li>
+              <span>{line}</span>
+              <button type="button" class="button" aria-label="Forget “{line}”" onclick={() => (learned = learned.filter((l) => l !== line))}>
+                Forget
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </fieldset>
+    {/if}
     <label class="row">
       Volume
       <input type="range" min="0" max="1.5" step="0.05" bind:value={volume} />
@@ -106,6 +134,39 @@
   p {
     margin-top: -0.6rem;
     font-size: 0.9375rem;
+  }
+
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+    font-weight: 600;
+  }
+
+  ul {
+    max-height: 11rem;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.3rem 0;
+    border-top: 1px solid var(--field-line);
+  }
+
+  li .button {
+    min-height: 2.25rem;
   }
 
   .row {

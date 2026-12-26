@@ -27,7 +27,7 @@
     {/if}
     <span class="top">
       <kbd>{hotkey}</kbd>
-      {#if reason}<span class="reason">“{reason}”</span>{/if}
+      {#if reason}<span class="reason">{reason}</span>{/if}
     </span>
     <span class="name">{clip.name}</span>
   </button>

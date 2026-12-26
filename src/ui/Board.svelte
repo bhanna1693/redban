@@ -12,11 +12,11 @@
   let dragging = $state(false)
   let picker: HTMLInputElement
 
-  const live = $derived(new Map(app.suggestions.map((s, i) => [s.clipId, { trigger: s.trigger, best: i === 0 }])))
+  const live = $derived(new Map(app.suggestions.map((s, i) => [s.clipId, { reason: s.similar ? `like “${s.reason}”` : `“${s.reason}”`, best: i === 0 }])))
   const found = $derived.by(() => {
     const q = search.trim().toLowerCase()
     if (!q) return app.clips
-    return app.clips.filter((c) => [c.name, ...c.triggers].some((t) => t.toLowerCase().includes(q)))
+    return app.clips.filter((c) => [c.name, ...c.triggers, ...c.examples].some((t) => t.toLowerCase().includes(q)))
   })
 
   async function add(files: Iterable<File>) {
@@ -102,7 +102,7 @@
         clip={id ? app.byId.get(id) : undefined}
         hotkey={SLOT_KEYS[i]}
         state={padState(id)}
-        reason={id && !app.lineUsed ? live.get(id)?.trigger : ''}
+        reason={id && !app.lineUsed ? live.get(id)?.reason : ''}
       />
     {/each}
   </div>
@@ -173,6 +173,19 @@
   <label title="Keeps suggesting while a sound plays. Without headphones, the mic would hear the sounds.">
     <input type="checkbox" checked={app.settings.headphones} onchange={(e) => app.setHeadphones(e.currentTarget.checked)} />
     I’m wearing headphones
+  </label>
+  <label title="Suggests sounds for lines that mean something similar, even when no trigger word was said. Runs on your device.">
+    <input type="checkbox" checked={app.settings.smart} onchange={(e) => app.setSmart(e.currentTarget.checked)} />
+    Match by meaning
+    {#if app.smart.state === 'loading'}
+      <span class="status">(downloading once, {Math.round(app.smart.done * 100)}% of 23 MB)</span>
+    {:else if app.smart.state === 'failed'}
+      <span class="status">(couldn’t start here, using trigger words only)</span>
+    {/if}
+  </label>
+  <label title="Remembers the line you said before each sound you play, on this device only. See them by editing a sound.">
+    <input type="checkbox" checked={app.settings.learn} onchange={(e) => app.setLearn(e.currentTarget.checked)} />
+    Learn from what I play
   </label>
   <EngineChoice />
 </footer>
@@ -350,6 +363,11 @@
   footer input[type='checkbox'] {
     width: 1.1rem;
     height: 1.1rem;
+  }
+
+  .status {
+    color: #f0cdbb;
+    font-variant-numeric: tabular-nums;
   }
 
   .drop {
