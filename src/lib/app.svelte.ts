@@ -95,8 +95,7 @@ class App {
   }
 
   #startSmart(): void {
-    this.#embedder = new Embedder((status) => (this.smart = status))
-    void this.#embedder.prepare(this.clips.flatMap(clipTexts))
+    this.#embedder = new Embedder(this.clips.flatMap(clipTexts), (status) => (this.smart = status))
   }
 
   // Listening

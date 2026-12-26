@@ -3,7 +3,9 @@ import type { Vector } from './model'
 import * as storage from './storage'
 
 export type EmbedderStatus =
-  | { state: 'loading'; done: number }
+  | { state: 'downloading'; done: number }
+  /** Starting the model and working through the examples. */
+  | { state: 'preparing' }
   | { state: 'ready' }
   | { state: 'failed' }
 
@@ -15,30 +17,43 @@ export class Embedder {
   #waiting = new Map<number, (vectors: Vector[]) => void>()
   #nextId = 0
   #ready = false
+  #closed = false
   /** The line being worked on, and the newest one behind it. Lines in between are skipped. */
   #busy = false
   #nextLine: { texts: string[]; done: (vectors: Vector[]) => void } | null = null
 
-  constructor(private onStatus: (status: EmbedderStatus) => void) {
-    onStatus({ state: 'loading', done: 0 })
+  constructor(
+    examples: string[],
+    private onStatus: (status: EmbedderStatus) => void,
+  ) {
+    onStatus({ state: 'preparing' })
+    let modelReady = () => {}
+    const model = new Promise<void>((resolve) => (modelReady = resolve))
+    void model.then(() => this.#closed || this.#ready || onStatus({ state: 'preparing' }))
     this.#worker = new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' })
     this.#worker.onerror = () => this.#fail()
     this.#worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-      if (data.type === 'progress') onStatus({ state: 'loading', done: data.done })
+      if (data.type === 'progress') onStatus({ state: 'downloading', done: data.done })
       else if (data.type === 'failed') {
         console.warn('Matching by meaning is off:', data.message)
         this.#fail()
       } else if (data.type === 'ready') {
-        this.#ready = true
-        onStatus({ state: 'ready' })
+        modelReady()
       } else {
         this.#waiting.get(data.id)?.(data.vectors)
         this.#waiting.delete(data.id)
       }
     }
+    // Comparing with only some of the examples would favor whichever sounds came first.
+    void Promise.all([model, this.prepare(examples)]).then(() => {
+      if (this.#closed) return
+      this.#ready = true
+      onStatus({ state: 'ready' })
+    })
   }
 
   close(): void {
+    this.#closed = true
     this.#worker.terminate()
   }
 

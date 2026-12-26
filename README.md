@@ -28,7 +28,7 @@ sounds you have the right to use. The starter sounds are generated in code (`src
 - **Trigger words** bring a sound up the moment they're said.
 - **Meaning:** a small language model compares what you said with each sound's example lines, so "they
   put me in handcuffs" finds the siren without anyone saying "police". The first visit downloads about
-  27 MB for this; after that it's stored on your device. Until then, trigger words do the work.
+  22 MB for this; after that it's stored on your device. Until then, trigger words do the work.
 - **Your habits:** when you play a sound within a few seconds of a line, that line becomes one of its
   examples. Edit a sound to see what it has learned or make it forget. There's a switch for this under
   the sound list.

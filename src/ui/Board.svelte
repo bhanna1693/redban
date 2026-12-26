@@ -177,8 +177,10 @@
   <label title="Suggests sounds for lines that mean something similar, even when no trigger word was said. Runs on your device.">
     <input type="checkbox" checked={app.settings.smart} onchange={(e) => app.setSmart(e.currentTarget.checked)} />
     Match by meaning
-    {#if app.smart.state === 'loading'}
-      <span class="status">(downloading once, {Math.round(app.smart.done * 100)}% of 23 MB)</span>
+    {#if app.smart.state === 'downloading'}
+      <span class="status">(downloading once, {Math.round(app.smart.done * 100)}%)</span>
+    {:else if app.smart.state === 'preparing'}
+      <span class="status">(getting ready…)</span>
     {:else if app.smart.state === 'failed'}
       <span class="status">(couldn’t start here, using trigger words only)</span>
     {/if}
