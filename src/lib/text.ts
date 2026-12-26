@@ -1,9 +1,14 @@
+/** Recognizers write "a million dollars" as "$1 million"; this puts the word back. */
+const DOLLARS = /\$\s?(\d+(?:\.\d+)?(?:\s+(?:hundred|thousand|million|billion|trillion)\b)?)/g
+
 /** Lowercase words with punctuation and apostrophes removed. */
 export function words(text: string): string[] {
   return text
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[\u0300-\u036f'’]/g, '')
+    .replace(/(\d),(?=\d{3})/g, '$1')
+    .replace(DOLLARS, '$1 dollars')
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
 }

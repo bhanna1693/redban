@@ -12,6 +12,14 @@ describe('words', () => {
   })
 })
 
+describe('money', () => {
+  it('reads dollar amounts the way they were said', () => {
+    expect(words('I got paid $1 million.')).toEqual(['i', 'got', 'paid', '1', 'million', 'dollars'])
+    expect(words('It cost $1,500, man')).toEqual(['it', 'cost', '1500', 'dollars', 'man'])
+    expect(matchTrigger(words('I finally got paid $1 million'), ['million', 'dollars'])).not.toBeNull()
+  })
+})
+
 describe('wordSimilarity', () => {
   it('accepts other forms and small mishearings of long words', () => {
     expect(wordSimilarity('leaving', 'leaves')).toBeGreaterThan(0.9)
