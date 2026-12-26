@@ -1,0 +1,363 @@
+<script lang="ts">
+  import { app, PIN_KEYS, SLOT_KEYS } from '../lib/app.svelte'
+  import type { Clip } from '../lib/types'
+  import ClipEditor from './ClipEditor.svelte'
+  import EngineChoice from './EngineChoice.svelte'
+  import MicButton from './MicButton.svelte'
+  import Pad from './Pad.svelte'
+
+  let typed = $state('')
+  let search = $state('')
+  let editing = $state.raw<Clip | null>(null)
+  let dragging = $state(false)
+  let picker: HTMLInputElement
+
+  const live = $derived(new Map(app.suggestions.map((s, i) => [s.clipId, { trigger: s.trigger, best: i === 0 }])))
+  const found = $derived.by(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return app.clips
+    return app.clips.filter((c) => [c.name, ...c.triggers].some((t) => t.toLowerCase().includes(q)))
+  })
+
+  async function add(files: Iterable<File>) {
+    const added = await app.importFiles(files)
+    if (added.length === 1) editing = added[0]
+  }
+
+  function padState(id: string | null) {
+    const match = id ? live.get(id) : undefined
+    if (!match || app.lineUsed) return 'old'
+    return match.best ? 'best' : 'live'
+  }
+</script>
+
+<svelte:window
+  ondragover={(e) => {
+    if (!e.dataTransfer?.types.includes('Files')) return
+    e.preventDefault()
+    dragging = true
+  }}
+  ondragleave={(e) => {
+    if (!e.relatedTarget) dragging = false
+  }}
+  ondrop={(e) => {
+    if (!e.dataTransfer?.types.includes('Files')) return
+    e.preventDefault()
+    dragging = false
+    void add([...e.dataTransfer.files])
+  }}
+/>
+
+<section class="booth" aria-label="What was heard">
+  <p class={['line', { used: app.lineUsed }]}>
+    {#if app.line.length}
+      {#each app.line as word, i}
+        <span class={{ hit: app.hits.includes(i) }}>{word}</span>{' '}
+      {/each}
+    {:else if app.mic === 'on'}
+      <span class="hint">Say something.</span>
+    {:else}
+      <span class="hint">Start talking and the right sounds line up below.</span>
+    {/if}
+  </p>
+  <div class="controls">
+    <MicButton />
+    <form
+      onsubmit={(e) => {
+        e.preventDefault()
+        app.tryLine(typed)
+        typed = ''
+      }}
+    >
+      <input class="field" bind:value={typed} aria-label="Type a line" placeholder="Or type a line and press Enter" autocomplete="off" />
+    </form>
+    <button
+      class="button"
+      disabled={app.playing.size === 0}
+      onmousedown={(e) => e.preventDefault()}
+      onclick={() => app.stopAll()}
+    >
+      Stop sounds <kbd>Esc</kbd>
+    </button>
+  </div>
+  {#if app.micError}<p class="error" role="alert">{app.micError}</p>{/if}
+  {#if !app.speechSupported}
+    <p class="error">This browser can’t transcribe speech. Open Redban in desktop Chrome to use the mic; typing still works here.</p>
+  {/if}
+</section>
+
+<section aria-labelledby="suggested">
+  <div class="heading">
+    <h2 id="suggested">Suggested</h2>
+    <span><kbd>Space</kbd> plays the yellow one</span>
+  </div>
+  <div class="suggested">
+    {#each app.slots as id, i}
+      <Pad
+        clip={id ? app.byId.get(id) : undefined}
+        hotkey={SLOT_KEYS[i]}
+        state={padState(id)}
+        reason={id && !app.lineUsed ? live.get(id)?.trigger : ''}
+      />
+    {/each}
+  </div>
+</section>
+
+<section aria-labelledby="pinned">
+  <h2 id="pinned">Pinned</h2>
+  {#if app.pinned.length}
+    <div class="pinned">
+      {#each app.pinned as clip, i (clip.id)}
+        <Pad {clip} hotkey={PIN_KEYS[i]} small />
+      {/each}
+    </div>
+  {:else if app.ready}
+    <p>Nothing pinned. Edit a sound below to keep it one key away.</p>
+  {/if}
+</section>
+
+<section aria-labelledby="all">
+  <div class="heading">
+    <h2 id="all">All sounds</h2>
+    <input class="field search" type="search" bind:value={search} aria-label="Search sounds" placeholder="Search names and trigger words" />
+    {#if app.missingStarters.length}
+      <button class="button" onclick={() => app.restoreStarters()}>Restore starter sounds</button>
+    {/if}
+    <button class="button primary" onclick={() => picker.click()}>Add sounds</button>
+    <input
+      bind:this={picker}
+      type="file"
+      accept="audio/*"
+      multiple
+      hidden
+      onchange={() => {
+        void add([...(picker.files ?? [])])
+        picker.value = ''
+      }}
+    />
+  </div>
+  <ul>
+    {#each found as clip (clip.id)}
+      <li class={{ playing: app.playing.has(clip.id) }}>
+        <button class="play" onmousedown={(e) => e.preventDefault()} onclick={() => app.play(clip.id)}>
+          <strong>{clip.name}</strong>
+          <span>{clip.triggers.join(', ') || 'No trigger words yet'}</span>
+        </button>
+        <button class="button" aria-label="Edit {clip.name}" onclick={() => (editing = clip)}>Edit</button>
+      </li>
+    {/each}
+  </ul>
+  {#if app.ready && !found.length}
+    <p>{search ? 'No sounds match that search.' : 'No sounds yet. Drop audio files anywhere on this page.'}</p>
+  {/if}
+</section>
+
+<footer>
+  <label>
+    Volume
+    <input
+      type="range"
+      min="0"
+      max="1"
+      step="0.01"
+      value={app.settings.volume}
+      oninput={(e) => app.setVolume(e.currentTarget.valueAsNumber)}
+    />
+  </label>
+  <label title="Keeps suggesting while a sound plays. Without headphones, the mic would hear the sounds.">
+    <input type="checkbox" checked={app.settings.headphones} onchange={(e) => app.setHeadphones(e.currentTarget.checked)} />
+    I’m wearing headphones
+  </label>
+  <EngineChoice />
+</footer>
+
+{#if dragging}<div class="drop">Drop to add sounds</div>{/if}
+{#if editing}
+  {#key editing.id}<ClipEditor clip={editing} onclose={() => (editing = null)} />{/key}
+{/if}
+
+<style>
+  section {
+    margin-bottom: 1.75rem;
+  }
+
+  h2 {
+    margin-bottom: 0.6rem;
+  }
+
+  .booth {
+    padding: clamp(1rem, 2.5vw, 1.5rem);
+    border-radius: var(--radius);
+    background: var(--booth);
+  }
+
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: end;
+    gap: 0 0.28em;
+    min-height: 2.4em;
+    margin-bottom: 1rem;
+    font-size: clamp(1.5rem, 3.6vw, 2.5rem);
+    font-stretch: 88%;
+    font-weight: 650;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .line.used {
+    opacity: 0.5;
+  }
+
+  .hit {
+    color: var(--hot);
+  }
+
+  .hint {
+    color: var(--label-dim);
+    font-weight: 450;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  form {
+    flex: 1 1 16rem;
+  }
+
+  .booth .field {
+    min-height: 2.75rem;
+    border-color: #5d3029;
+  }
+
+  .booth .button {
+    min-height: 2.75rem;
+  }
+
+  .button kbd {
+    font-size: 0.8rem;
+  }
+
+  .error {
+    margin-top: 0.9rem;
+    color: var(--hot);
+  }
+
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.75rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .heading h2 {
+    margin: 0 auto 0 0;
+  }
+
+  .search {
+    flex: 0 1 18rem;
+  }
+
+  .suggested {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .pinned {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+    gap: 0 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    border-bottom: 1px solid var(--field-line);
+  }
+
+  .play {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    padding: 0.6rem 0.25rem;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+
+  .play:hover strong,
+  .playing strong {
+    color: var(--hot);
+  }
+
+  .play span {
+    overflow: hidden;
+    color: #f0cdbb;
+    font-size: 0.9375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.75rem;
+    font-size: 0.9375rem;
+  }
+
+  footer label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  footer input {
+    accent-color: var(--hot);
+  }
+
+  footer input[type='checkbox'] {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .drop {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border: 6px solid var(--hot);
+    background: rgb(23 7 7 / 0.85);
+    font-size: 2rem;
+    font-weight: 800;
+    pointer-events: none;
+  }
+
+  @media (max-width: 40rem) {
+    .suggested {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .search {
+      flex: 1 1 100%;
+      order: 1;
+    }
+  }
+</style>
